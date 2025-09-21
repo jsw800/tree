@@ -21,7 +21,7 @@ class Effect(BaseEffect):
         self.hue_1 = 0.0
         self.hue_2 = 0.5
         # these never change
-        self.colors[:, 1] = 0.8
+        self.colors[:, 1] = 0.9
         self.colors[:, 2] = 0.5
 
     def update(self):

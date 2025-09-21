@@ -36,6 +36,7 @@ import threading
     images/x, images/y, images/x_reverse, and images/y_reverse directories.
 """
 
+HOST = "192.168.86.29"
 
 def calibrate(cam):
     while True:
@@ -70,7 +71,7 @@ def main():
 
     calibrate(cam)
 
-    ws = create_connection('ws://10.0.0.50:8765')
+    ws = create_connection(f'ws://{HOST}:8765')
     for i in range(100):
         ws.send(str(i))
         time.sleep(0.2)
@@ -78,7 +79,7 @@ def main():
 
     ws.close()
 
-    ws = create_connection('ws://10.0.0.50:8765')
+    ws = create_connection(f'ws://{HOST}:8765')
     for i in range(100, 200):
         ws.send(str(i))
         time.sleep(0.2)
@@ -86,7 +87,7 @@ def main():
 
     ws.close()
 
-    ws = create_connection('ws://10.0.0.50:8765')
+    ws = create_connection(f'ws://{HOST}:8765')
     for i in range(200, 300):
         ws.send(str(i))
         time.sleep(0.2)

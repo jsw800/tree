@@ -1,9 +1,10 @@
-import time
-
 import opensimplex
 from BaseEffect import BaseEffect, ColorMode
 
 SPEED = 0.05
+
+# how noisy the effect is (how much we scale the points before passing them to the noise function)
+SCALE = 1.0
 
 class Effect(BaseEffect):
 
@@ -14,6 +15,7 @@ class Effect(BaseEffect):
         self.colors[:, 2] = 0.4
         self.direction = 1
         self.offset = 0.0
+        self.points *= SCALE
 
     def update(self):
         for i, point in enumerate(self.points):

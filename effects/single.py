@@ -9,7 +9,7 @@ from BaseEffect import BaseEffect, ColorMode
     right one. If you do, you can then manually correct the point in your coordinates file.
 """
 
-LIGHT_INDEX = 53
+LIGHT_INDEX = 176
 
 class Effect(BaseEffect):
     def __init__(self, points):

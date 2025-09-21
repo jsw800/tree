@@ -37,11 +37,9 @@ def normalize_points(points):
 
     return normalized_points
 
-# Usage example
 csv_file = sys.argv[1]
 points = read_from_csv(csv_file)
 normalized_points = normalize_points(points)
 
-# Usage example
 output_file = sys.argv[2]
 write_to_csv(normalized_points, output_file)
