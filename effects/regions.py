@@ -1,3 +1,4 @@
+import matplotlib.colors
 import numpy as np
 from BaseEffect import TimeEffect, ColorMode
 from helpers.seeded import new_seed, rng_for
@@ -9,6 +10,10 @@ from helpers.seeded import new_seed, rng_for
     colour, and every light takes the colour of the nearest seed (a Voronoi diagram, but
     worked out per light, so a region's colour simply belongs to its seed and can't get
     mixed up between frames).
+
+    Soft edges: near a boundary, a light blends the colours of the regions on either
+    side (in RGB, so red and blue meet in purple rather than passing through green), so
+    boundaries glide through the lights instead of flipping them one at a time.
 
     Time-based, pure: each seed's position is a fixed smooth path (a couple of slow sine
     waves per axis, with random frequencies and phases per run), computed from ctx.t.
@@ -30,12 +35,17 @@ TOP_NARROWING = 0.7       # at the top, sideways reach is (1 - this) of what it 
 SATURATION = 0.9
 BRIGHTNESS = 0.5
 
+# How wide the blend at a boundary is, in units of half the tree's width: a light whose
+# distances to its nearest and another seed differ by less than this mixes in some of
+# that seed's colour (half and half right on the boundary). 0 for hard edges.
+EDGE_WIDTH = 0.2
+
 
 class Effect(TimeEffect):
 
     def __init__(self, points):
         super().__init__(points)
-        self.color_mode = ColorMode.HSV
+        self.color_mode = ColorMode.RGB
         seed = new_seed()
         rng = rng_for(seed, 0)
         # per seed, per axis, two sine waves: frequencies (cycles per second), phases, mix
@@ -45,9 +55,9 @@ class Effect(TimeEffect):
         self.weights = np.concatenate([mix, 1 - mix], axis=2)
         # colours spread evenly round the wheel, in a random order and starting point
         self.hues = (rng.permutation(NUM_SEEDS) / NUM_SEEDS + rng.uniform()) % 1
+        self.seed_colors = matplotlib.colors.hsv_to_rgb(
+            np.column_stack([self.hues, np.full(NUM_SEEDS, SATURATION), np.full(NUM_SEEDS, BRIGHTNESS)]))
         self.half_height = (self.hi[2] - self.lo[2]) / 2
-        self.colors[:, 1] = SATURATION
-        self.colors[:, 2] = BRIGHTNESS
 
     def seed_positions(self, t):
         """(NUM_SEEDS, 3) seed positions at time t."""
@@ -65,4 +75,12 @@ class Effect(TimeEffect):
     def update(self, ctx):
         seeds = self.seed_positions(ctx.t)
         dists = np.linalg.norm(self.points[:, None, :] - seeds[None, :, :], axis=2)
-        self.colors[:, 0] = self.hues[dists.argmin(axis=1)]
+        if EDGE_WIDTH <= 0:
+            self.colors = self.seed_colors[dists.argmin(axis=1)]
+            return
+        # each seed's share: 1 for the nearest, falling smoothly to 0 for a seed that is
+        # EDGE_WIDTH further away than the nearest
+        behind = (dists - dists.min(axis=1, keepdims=True)) / (EDGE_WIDTH * self.unit)
+        share = np.clip(1 - behind, 0, None) ** 2
+        share /= share.sum(axis=1, keepdims=True)
+        self.colors = share @ self.seed_colors
