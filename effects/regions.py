@@ -11,6 +11,10 @@ from helpers.seeded import new_seed, rng_for
     worked out per light, so a region's colour simply belongs to its seed and can't get
     mixed up between frames).
 
+    Colours change over time: all the regions' hues turn slowly round the colour wheel
+    together (so they stay evenly spread and neighbours never end up the same colour),
+    and each also wobbles a little on its own.
+
     Soft edges: near a boundary, a light blends the colours of the regions on either
     side (in RGB, so red and blue meet in purple rather than passing through green), so
     boundaries glide through the lights instead of flipping them one at a time.
@@ -35,6 +39,13 @@ TOP_NARROWING = 0.7       # at the top, sideways reach is (1 - this) of what it 
 SATURATION = 0.9
 BRIGHTNESS = 0.5
 
+# All hues turn together this many times round the colour wheel per second (0.01 = once
+# every 100 s), and each region's hue also wobbles by up to +-HUE_WOBBLE (as a fraction
+# of the wheel) at its own pace, over roughly 20-60 s. With 4 regions spaced a quarter of
+# the wheel apart, a wobble of 0.06 keeps any two at least 0.13 apart.
+HUE_TURN_PER_SECOND = 0.01
+HUE_WOBBLE = 0.06
+
 # How wide the blend at a boundary is, in units of half the tree's width: a light whose
 # distances to its nearest and another seed differ by less than this mixes in some of
 # that seed's colour (half and half right on the boundary). 0 for hard edges.
@@ -55,8 +66,8 @@ class Effect(TimeEffect):
         self.weights = np.concatenate([mix, 1 - mix], axis=2)
         # colours spread evenly round the wheel, in a random order and starting point
         self.hues = (rng.permutation(NUM_SEEDS) / NUM_SEEDS + rng.uniform()) % 1
-        self.seed_colors = matplotlib.colors.hsv_to_rgb(
-            np.column_stack([self.hues, np.full(NUM_SEEDS, SATURATION), np.full(NUM_SEEDS, BRIGHTNESS)]))
+        self.wobble_freqs = rng.uniform(1 / 60, 1 / 20, size=NUM_SEEDS) * 2 * np.pi
+        self.wobble_phases = rng.uniform(0, 2 * np.pi, size=NUM_SEEDS)
         self.half_height = (self.hi[2] - self.lo[2]) / 2
 
     def seed_positions(self, t):
@@ -72,7 +83,14 @@ class Effect(TimeEffect):
             height,
         ])
 
+    def seed_hues(self, t):
+        """(NUM_SEEDS,) hue of each region at time t."""
+        wobble = HUE_WOBBLE * np.sin(self.wobble_freqs * t + self.wobble_phases)
+        return (self.hues + HUE_TURN_PER_SECOND * t + wobble) % 1
+
     def update(self, ctx):
+        self.seed_colors = matplotlib.colors.hsv_to_rgb(np.column_stack([
+            self.seed_hues(ctx.t), np.full(NUM_SEEDS, SATURATION), np.full(NUM_SEEDS, BRIGHTNESS)]))
         seeds = self.seed_positions(ctx.t)
         dists = np.linalg.norm(self.points[:, None, :] - seeds[None, :, :], axis=2)
         if EDGE_WIDTH <= 0:
