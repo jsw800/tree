@@ -1,24 +1,7 @@
 import time
 import signal
-import numpy as np
-import matplotlib.colors
 from helpers import load_coords, get_effect, parse_args
-from BaseEffect import ColorMode
-
-
-def to_rgb(frame, color_mode):
-    """Effect output -> RGB in [0, 1], without touching the effect's own array.
-
-    Out-of-range values would otherwise wrap around when the tree converts them to
-    bytes (1.01 -> 1, -0.01 -> 253): hue wraps around the colour wheel, everything
-    else is clipped.
-    """
-    frame = np.array(frame, dtype=np.float64)
-    if color_mode == ColorMode.HSV:
-        frame[:, 0] %= 1
-        frame[:, 1:] = np.clip(frame[:, 1:], 0, 1)
-        frame = matplotlib.colors.hsv_to_rgb(frame)
-    return np.clip(frame, 0, 1)
+from BaseEffect import to_rgb
 
 
 def main():

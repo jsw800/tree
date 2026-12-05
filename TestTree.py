@@ -1,9 +1,9 @@
+import numpy as np
 import open3d
 
 
 class TestTree(object):
     def __init__(self, points):
-        import numpy as np
         self.points = points
         self.pcd = open3d.geometry.PointCloud()
         self.pcd.points = open3d.utility.Vector3dVector(self.points)
@@ -11,11 +11,12 @@ class TestTree(object):
         self.vis.create_window()
         self.vis.add_geometry(self.pcd)
         # show axes on visualization
-        self.vis.get_render_option().show_coordinate_frame = True
-        self.vis.run()
         opt = self.vis.get_render_option()
+        opt.show_coordinate_frame = True
+        # set before run() so they apply to the first, interactive view too
         opt.point_size = 7.5
         opt.background_color = np.asarray([0.1, 0.1, 0.1])
+        self.vis.run()
 
     def off(self):
         pass

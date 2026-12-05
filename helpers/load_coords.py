@@ -1,11 +1,6 @@
 import numpy as np
 
+
 def load_coords(filename):
-    with open(filename, mode='r', encoding='utf-8-sig') as f:
-        # janky csv reader
-        coords = np.array([
-            [float(elem) for elem in coord.split(',')]
-            for coord in f.read().split('\n')
-            if coord != ''
-        ])
-    return coords
+    """Read an (n, 3) array of x, y, z from a coordinates CSV (tolerates a byte-order mark)."""
+    return np.loadtxt(filename, delimiter=',', encoding='utf-8-sig', ndmin=2)
