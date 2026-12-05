@@ -27,9 +27,8 @@ class Effect(BaseEffect):
     def update(self):
         self.iteration += 1
         self.iteration %= NUM_FLICKERING
-        for i in range(NUM_FLICKERING):
-            if self.iteration == i:
-                self.indices[i] = random.randint(0, len(self.points) - 1)
+        # replace one flickering light per frame, cycling through them
+        self.indices[self.iteration] = random.randint(0, len(self.points) - 1)
         self._reset_colors()
         for index in self.indices:
             self.colors[index] = FLICKER_COLOR

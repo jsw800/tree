@@ -1,9 +1,7 @@
 import numpy as np
-import math
 import random
 from BaseEffect import BaseEffect, ColorMode
 
-NUM_SPHERES = 1
 # how fast a ripple grows, in units of half the tree's width per frame
 MIN_VELOCITY = 0.03
 MAX_VELOCITY = 0.05
@@ -19,17 +17,8 @@ class Effect(BaseEffect):
     def __init__(self, points):
         super().__init__(points)
         self.color_mode = ColorMode.HSV
-        self.xmin = np.min(points[:, 0])
-        self.xmax = np.max(points[:, 0])
-        self.ymin = np.min(points[:, 1])
-        self.ymax = np.max(points[:, 1])
-        self.zmin = np.min(points[:, 2])
-        self.zmax = np.max(points[:, 2])
-        self.max_r = math.sqrt(
-            (self.xmax - self.xmin) ** 2 +
-            (self.ymax - self.ymin) ** 2 +
-            (self.zmax - self.zmin) ** 2
-        )
+        # big enough to cover the whole tree from any starting point
+        self.max_r = np.linalg.norm(self.hi - self.lo)
         self.sphere = self._gen_random_sphere()
         self.colors = np.zeros((self.points.shape[0], 3))
         self.colors[:, 1] = 0.9
@@ -37,9 +26,9 @@ class Effect(BaseEffect):
 
     def _gen_random_sphere(self):
         return np.array([
-                random.uniform(self.xmin, self.xmax),
-                random.uniform(self.ymin, self.ymax),
-                random.uniform(self.zmin, self.zmax),
+                random.uniform(self.lo[0], self.hi[0]),
+                random.uniform(self.lo[1], self.hi[1]),
+                random.uniform(self.lo[2], self.hi[2]),
                 0,
                 random.uniform(MIN_VELOCITY, MAX_VELOCITY) * self.unit,
                 random.uniform(0, 1),

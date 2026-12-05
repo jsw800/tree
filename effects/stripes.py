@@ -26,16 +26,11 @@ class Effect(BaseEffect):
         self.zs -= np.min(self.zs)
         self.zs *= STRIPES_AT_ONCE * 2 / np.max(self.zs)
         self.transform = 0.0
-        self.min = math.inf
-        self.max = 0
 
     def update(self):
-        transformed = (np.floor(self.zs + self.transform) / 2)
-        for i, element in enumerate(transformed):
-            if element.is_integer():
-                self.colors[i] = rgb.RED
-            else:
-                self.colors[i] = rgb.GREEN
+        # alternate bands: red where the band number is even, green where it is odd
+        even = np.floor(self.zs + self.transform) % 2 == 0
+        self.colors[:] = np.where(even[:, None], rgb.RED, rgb.GREEN)
         self.transform += DELTA
         self.transform %= STRIPES_AT_ONCE * 2
 

@@ -21,8 +21,7 @@ class Effect(BaseEffect):
 
     def update(self):
         axis_points = self.points[:, self.axis]
-        axis_max = np.max(axis_points)
-        axis_min = np.min(axis_points)
+        axis_min, axis_max = self.lo[self.axis], self.hi[self.axis]
         axis_size = axis_max - axis_min
         self.location += (axis_size / SPEED) * (1 if self.direction == 1 else -1)
         # get points that are above or below the location and modify the colors at those locations
@@ -31,20 +30,14 @@ class Effect(BaseEffect):
         else:
             self.colors[axis_points < self.location, 0] = self.hue
         # if we have reached the end of the axis, change the hue, choose a new axis and direction, and reset the location
-        if self.location >= np.max(axis_points) or self.location <= np.min(axis_points):
+        if self.location >= axis_max or self.location <= axis_min:
             self.hue = self._new_hue(self.hue)
             self.axis = np.random.randint(0, 3)
             self.direction = np.random.randint(0, 2)
             self.location = self._starting_location(self.axis, self.direction)
 
     def _starting_location(self, axis, direction):
-        axis_points = self.points[:, axis]
-        max = np.max(axis_points)
-        min = np.min(axis_points)
-        if direction == 0:
-            return max
-        else:
-            return min
+        return self.hi[axis] if direction == 0 else self.lo[axis]
 
     # random hue that is at least .2 away from the previous hue
     def _new_hue(self, old_hue):

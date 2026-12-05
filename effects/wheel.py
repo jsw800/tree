@@ -15,9 +15,7 @@ class Effect(BaseEffect):
         self.color_mode = ColorMode.HSV
         self.theta = 0.0
         # translate the points so they are centered around 0, this makes it easier to do the calculations
-        center_point = (np.max(self.points, axis=0) - np.min(self.points, axis=0)) / 2
-        self.points -= np.min(self.points, axis=0)
-        self.points -= center_point
+        self.points -= self.center
         self.hue_1 = 0.0
         self.hue_2 = 0.5
         # these never change
@@ -36,8 +34,4 @@ class Effect(BaseEffect):
         which = math.tan(math.radians(self.theta)) * self.points[:, axes[0]] <= self.points[:, axes[1]]
         if 90 < self.theta <= 270:
             which = np.invert(which)
-        for i, value in enumerate(which):
-            if value:
-                self.colors[i, 0] = self.hue_1
-            else:
-                self.colors[i, 0] = self.hue_2
+        self.colors[:, 0] = np.where(which, self.hue_1, self.hue_2)

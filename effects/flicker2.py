@@ -23,9 +23,9 @@ class Effect(BaseEffect):
     def update(self):
         self.iteration += 1
         self.iteration %= NUM_FLICKERING * 3
-        for i in range(NUM_FLICKERING):
-            if self.iteration == i * 3:
-                self.indices[i] = random.randint(0, len(self.points) - 1)
+        # replace one flickering light every 3 frames, cycling through them
+        if self.iteration % 3 == 0:
+            self.indices[self.iteration // 3] = random.randint(0, len(self.points) - 1)
         self.base_colors = np.roll(self.base_colors, 3, axis=0)
         self.colors[:, :] = self.base_colors[:, :]
         for index in self.indices:

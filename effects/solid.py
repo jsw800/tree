@@ -19,8 +19,7 @@ class Effect(BaseEffect):
         self.i = 0
 
     def set_color(self, color):
-        for i in range(len(self.colors)):
-            self.colors[i] = color
+        self.colors[:] = color
 
     def update(self):
         if self.i % FRAMES_PER_COLOR == 0:
