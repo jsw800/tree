@@ -1,18 +1,23 @@
 import numpy as np
 import random
-from BaseEffect import BaseEffect, ColorMode
-
-# how fast a ripple grows, in units of half the tree's width per frame
-MIN_VELOCITY = 0.03
-MAX_VELOCITY = 0.05
-
+from BaseEffect import TimeEffect, ColorMode
 
 """
-    [x, y, z, r, r_velocity, hue]
+    A sphere grows from a random point until it covers the tree, repainting every light
+    it reaches in a new hue; then another starts.
+
+    Time-based, stepped: the sphere's radius is state, grown by speed x ctx.dt each frame.
+
+    self.sphere = [x, y, z, r, r_velocity, hue]
 """
 
+# how fast a ripple grows, in units of half the tree's width per second
+# (frame-based: 0.03-0.05 per frame at 60 fps)
+MIN_VELOCITY = 1.8
+MAX_VELOCITY = 3.0
 
-class Effect(BaseEffect):
+
+class Effect(TimeEffect):
 
     def __init__(self, points):
         super().__init__(points)
@@ -34,8 +39,8 @@ class Effect(BaseEffect):
                 random.uniform(0, 1),
         ], dtype=np.float64)
 
-    def update(self):
-        self.sphere[3] += self.sphere[4]
+    def update(self, ctx):
+        self.sphere[3] += self.sphere[4] * ctx.dt
         if self.sphere[3] > self.max_r or self.sphere[4] == 0:
             self.sphere = self._gen_random_sphere()
         dists = np.linalg.norm(self.points - self.sphere[:3], axis=1)

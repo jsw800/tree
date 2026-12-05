@@ -1,40 +1,62 @@
 import numpy as np
-from BaseEffect import BaseEffect, ColorMode
+from BaseEffect import TimeEffect, ColorMode
 from helpers import rotate_points
+from helpers.seeded import new_seed, rng_for
 
-SPEED = 50.0
+"""
+    A plane sweeps through the tree at a random angle, painting it a new hue; then
+    another, at another angle.
 
-class Effect(BaseEffect):
+    Time-based, pure: which sweep is running, how far it has got, and each sweep's angle
+    and hue are computed from ctx.t (the angles and hues are random, but seeded per sweep).
+"""
+
+# seconds per sweep (frame-based: 50 frames at 20 fps)
+SWEEP_SECONDS = 2.5
+
+# Each sweep's hue is the previous one plus about 0.62 of the way round the colour wheel
+# (the golden ratio), give or take HUE_JITTER: always clearly different from the last
+# one, and spread evenly over time.
+HUE_STEP = 0.618034
+HUE_JITTER = 0.08
+
+
+class Effect(TimeEffect):
     def __init__(self, points):
         super().__init__(points)
-        self.max_fps = 20
+        self.max_fps = 60
         self.color_mode = ColorMode.HSV
-        self.rotated_points = points.copy()
-        self.location = np.min(points[:, 2])
-        self.hue = np.random.random()
+        self.seed = new_seed()
+        self.start_hue = rng_for(self.seed, 1).random_sample()
+        self._heights = {}
         self.colors[:, 1] = 0.8
         self.colors[:, 2] = 0.4
 
-    def update(self):
-        max = np.max(self.rotated_points[:, 2])
-        min = np.min(self.rotated_points[:, 2])
-        width = max - min
-        self.location += width / SPEED
+    def update(self, ctx):
+        sweep = int(ctx.t // SWEEP_SECONDS)
+        progress = ctx.t / SWEEP_SECONDS - sweep
+        heights = self._sweep_heights(sweep)
+        # how far the plane has got, from the lowest point to the highest along the sweep
+        lo, hi = heights.min(), heights.max()
+        reached = heights < lo + progress * (hi - lo)
+        self.colors[:, 0] = np.where(reached, self._hue(sweep), self._hue(sweep - 1))
 
-        self.colors[self.rotated_points[:, 2] < self.location, 0] = self.hue
+    def _sweep_heights(self, sweep):
+        """Each point's height along this sweep's direction (the first sweep goes straight up)."""
+        if sweep not in self._heights:
+            if sweep == 0:
+                rotated = self.points
+            else:
+                # rotate points by a random alpha and beta and gamma
+                angles = rng_for(self.seed, 0, sweep).random_sample(3) * 2 * np.pi
+                rotated = rotate_points(self.points, *angles)
+            # keep just this sweep and its neighbours cached
+            self._heights = {k: v for k, v in self._heights.items() if abs(k - sweep) <= 1}
+            self._heights[sweep] = rotated[:, 2]
+        return self._heights[sweep]
 
-        if self.location >= max:
-            self.rotated_points = self._rotate_points(self.points)
-            self.location = np.min(self.rotated_points[:, 2])
-            self.hue = self._new_hue(self.hue)
-
-    def _rotate_points(self, points):
-        # rotate points by a random alpha and beta and gamma
-        return rotate_points(points, np.random.random() * 2 * np.pi, np.random.random() * 2 * np.pi, np.random.random() * 2 * np.pi)
-
-    # random hue that is at least .2 away from the previous hue
-    def _new_hue(self, old_hue):
-        while True:
-            hue = np.random.random()
-            if np.abs(hue - old_hue) > 0.2:
-                return hue
+    def _hue(self, sweep):
+        if sweep < 0:
+            return 0.0   # the colour before the first sweep
+        jitter = (rng_for(self.seed, 2, sweep).random_sample() * 2 - 1) * HUE_JITTER
+        return (self.start_hue + sweep * HUE_STEP + jitter) % 1

@@ -1,15 +1,22 @@
 import math
 import numpy as np
 import colors as rgb
-from BaseEffect import BaseEffect
+from BaseEffect import TimeEffect
 
+
+"""
+    Diagonal red and green bands scrolling across the tree.
+
+    Time-based, pure: the bands' position is computed from ctx.t.
+"""
 
 THETA = 45
 STRIPES_AT_ONCE = 1
-DELTA = 0.015
+# how fast the bands move, in band widths per second (frame-based: 0.015 per frame at 50 fps)
+BANDS_PER_SECOND = 0.75
 
 
-class Effect(BaseEffect):
+class Effect(TimeEffect):
 
     def __init__(self, points):
         super().__init__(points)
@@ -25,12 +32,10 @@ class Effect(BaseEffect):
         # move and scale to between 0 and STRIPES_AT_ONCE
         self.zs -= np.min(self.zs)
         self.zs *= STRIPES_AT_ONCE * 2 / np.max(self.zs)
-        self.transform = 0.0
 
-    def update(self):
+    def update(self, ctx):
+        shift = (BANDS_PER_SECOND * ctx.t) % (STRIPES_AT_ONCE * 2)
         # alternate bands: red where the band number is even, green where it is odd
-        even = np.floor(self.zs + self.transform) % 2 == 0
+        even = np.floor(self.zs + shift) % 2 == 0
         self.colors[:] = np.where(even[:, None], rgb.RED, rgb.GREEN)
-        self.transform += DELTA
-        self.transform %= STRIPES_AT_ONCE * 2
 

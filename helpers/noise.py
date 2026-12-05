@@ -67,3 +67,15 @@ class NoiseOverTime(object):
     def _compute(self, k, start, end):
         t = k * self.step
         return np.array([opensimplex.noise4(x, y, z, t) for x, y, z in self.points[start:end]])
+
+
+def bounce(x, limit):
+    """Triangle wave: rises from 0 to +limit, falls to -limit, rises back to 0, and repeats
+    every 4 * limit. Keeps a steadily increasing value (like speed * t) in a bounded range
+    without jumping, e.g. for noise time, which shouldn't grow forever."""
+    phase = x % (4 * limit)
+    if phase <= limit:
+        return phase
+    if phase <= 3 * limit:
+        return 2 * limit - phase
+    return phase - 4 * limit
