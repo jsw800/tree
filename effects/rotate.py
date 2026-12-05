@@ -1,5 +1,4 @@
 import random
-import time
 from helpers import get_effect
 from BaseEffect import BaseEffect, to_rgb
 
@@ -25,10 +24,10 @@ FADE_SECONDS = 2.0
 class Effect(BaseEffect):
     """Plays each effect in EFFECTS for its time, in random order, crossfading between them.
 
-    Each effect keeps running at its own max_fps, even while two are blended during a
-    fade (rotate itself runs at the faster of the two then), and picks up where it left
-    off the next time it comes round. Output is always RGB, so effects in different
-    colour modes can be blended.
+    Each effect keeps its own timing while two are blended during a fade (rotate itself
+    runs at the faster of the two then): frame-based effects step at their own max_fps,
+    time-based ones get the real time. Each picks up where it left off the next time it
+    comes round. Output is always RGB, so effects in different colour modes can be blended.
     """
 
     def __init__(self, points):
@@ -36,42 +35,33 @@ class Effect(BaseEffect):
         self.effects = [(get_effect(name)(points), seconds) for (name, seconds) in EFFECTS]
         random.shuffle(self.effects)
         self.effect_index = 0
-        self.last_swap = time.monotonic()
+        self.last_swap = None
         self.fading_from = None
-        self.latest = {}    # effect -> its latest frame, as RGB
-        self.due = {}       # effect -> when its next frame is due
         self.max_fps = self.effects[0][0].max_fps
 
-    def update(self):
-        now = time.monotonic()
+    def render(self, ctx):
+        if self.last_swap is None:
+            self.last_swap = ctx.t
         effect, seconds = self.effects[self.effect_index]
-        if now - self.last_swap > seconds:
+        if ctx.t - self.last_swap > seconds:
             self.fading_from = effect
             self.effect_index = (self.effect_index + 1) % len(self.effects)
             effect, _ = self.effects[self.effect_index]
-            self.due.pop(effect, None)
-            self.last_swap = now
+            self.last_swap = ctx.t
 
-        rgb = self._frame(effect, now)
+        rgb = to_rgb(effect.render(ctx), effect.color_mode)
         self.max_fps = effect.max_fps
         if self.fading_from is not None:
-            progress = (now - self.last_swap) / FADE_SECONDS
+            progress = (ctx.t - self.last_swap) / FADE_SECONDS
             if progress >= 1:
                 self.fading_from = None
             else:
                 eased = progress * progress * (3 - 2 * progress)  # smoothstep: no sudden start or stop
-                rgb = (1 - eased) * self._frame(self.fading_from, now) + eased * rgb
+                old = to_rgb(self.fading_from.render(ctx), self.fading_from.color_mode)
+                rgb = (1 - eased) * old + eased * rgb
                 self.max_fps = max(effect.max_fps, self.fading_from.max_fps)
         self.colors = rgb
+        return rgb
 
-    def _frame(self, effect, now):
-        """The effect's latest frame, stepping it forward if its next frame is due."""
-        period = 1 / effect.max_fps
-        due = self.due.get(effect)
-        # half a period of slack, so an effect running at rotate's own rate steps
-        # every frame despite small timing jitter
-        if due is None or now >= due - period / 2:
-            self.latest[effect] = to_rgb(next(effect), effect.color_mode)
-            due = now if due is None else due + period
-            self.due[effect] = max(due, now - period)   # don't build up a backlog
-        return self.latest[effect]
+    def update(self):
+        pass

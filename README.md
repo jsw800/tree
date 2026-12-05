@@ -26,11 +26,26 @@ just use the `-t` flag described above to test your effect in a point cloud view
 rather than on a real tree setup.
 
 Each effect is a file in the `effects` directory which contains a class named `Effect`
-that extends an abstract base effect class and provides an `update` method to update
-the colors that go on the tree, which is called between each frame. You can supply a
-max frame rate and modify the color mode to be HSV or RGB (default RGB). I would
-recommend using HSV with a saturation of 0.8-0.9 and a brightness of no more than 0.5
-if you're doing dynamic colors in any way.
+that sets `self.colors` (one row per LED) in an `update` method. There are two kinds
+(see `BaseEffect.py`):
+
+- **Time-based** (extend `TimeEffect`, preferred for new effects): `update(ctx)` is
+  called every frame with `ctx.t`, seconds since the show started, and `ctx.dt`,
+  seconds since the effect's previous frame. Speeds are per second, so the effect
+  looks the same whatever the frame rate. An effect can be *pure*, computing colors
+  from `ctx.t` alone (`effects/wheel.py`), or *stepped*, moving its state forward by
+  `ctx.dt` (`effects/snowfall.py`).
+- **Frame-based** (extend `BaseEffect`, how the older effects work): `update()`
+  advances one frame, and is called `max_fps` times a second, so speeds are per frame.
+
+Either way you can set `self.max_fps` and change the color mode to be HSV or RGB
+(default RGB). `self.unit` (half the tree's width), `self.lo`/`self.hi`/`self.center`
+and the per-LED `self.rel_height`, `self.angle` and `self.radius` let you size things
+relative to the tree instead of assuming a scale. I would recommend using HSV with a
+saturation of 0.8-0.9 and a brightness of no more than 0.5 if you're doing dynamic
+colors in any way.
+
+Run with `--show-fps` to see whether the tree keeps up with an effect's frame rate.
 
 ## Setting up the whole tree
 

@@ -1,7 +1,7 @@
 import time
 import signal
 from helpers import load_coords, get_effect, parse_args
-from BaseEffect import to_rgb
+from BaseEffect import Context, to_rgb
 
 
 def main():
@@ -27,10 +27,12 @@ def main():
     # the deadline (rather than for "period minus however long the last frame took")
     # keeps the rate steady, and work time is absorbed automatically. max_fps is read
     # every frame because rotate changes it when it switches effects.
-    next_frame = time.monotonic()
-    stats_start, stats_frames = next_frame, 0
-    for frame in effect:
-        tree.render_frame(to_rgb(frame, effect.color_mode))
+    start = time.monotonic()
+    next_frame = start
+    stats_start, stats_frames = start, 0
+    while True:
+        colors = effect.render(Context(t=time.monotonic() - start))
+        tree.render_frame(to_rgb(colors, effect.color_mode))
         next_frame += 1 / effect.max_fps
         now = time.monotonic()
         if next_frame > now:

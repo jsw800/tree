@@ -1,15 +1,23 @@
 import numpy as np
 import random
-from BaseEffect import BaseEffect, ColorMode
+from BaseEffect import TimeEffect, ColorMode
 
 
-# Sizes and speeds are in units of half the tree's width (self.unit), per frame, so the
-# effect looks the same on any coordinates file.
-VELOCITY_MIN = -0.002
-VELOCITY_MAX = 0.002
+"""
+    Glowing balls of snow drift down through the tree.
 
-VELOCITY_Z_MIN = -0.03
-VELOCITY_Z_MAX = -0.08
+    Time-based, and stepped: the flakes' positions are state, moved by velocity x ctx.dt
+    each frame, so they fall at the same speed whatever the frame rate.
+"""
+
+# Sizes are in units of half the tree's width (self.unit) and speeds in units per
+# second, so the effect looks the same on any coordinates file. (The frame-based version
+# used the same numbers per frame at 60 fps: 0.002 sideways, 0.03-0.08 down.)
+VELOCITY_MIN = -0.12
+VELOCITY_MAX = 0.12
+
+VELOCITY_Z_MIN = -1.8
+VELOCITY_Z_MAX = -4.8
 
 RADIUS_MIN = 0.35
 RADIUS_MAX = 0.5
@@ -24,7 +32,7 @@ self.spheres = [
 """
 
 
-class Effect(BaseEffect):
+class Effect(TimeEffect):
     def __init__(self, points):
         super().__init__(points)
         self.color_mode = ColorMode.HSV
@@ -46,9 +54,9 @@ class Effect(BaseEffect):
             random.uniform(VELOCITY_Z_MIN, VELOCITY_Z_MAX) * u,
         ], dtype=np.float64)
 
-    def update(self):
+    def update(self, ctx):
         # update spheres
-        self.spheres[:, :3] += self.spheres[:, 4:7]
+        self.spheres[:, :3] += self.spheres[:, 4:7] * ctx.dt
 
         # recycle once completely below the lowest light
         for i, sphere in enumerate(self.spheres):
