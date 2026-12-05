@@ -44,29 +44,68 @@ up and running.
 To detect the 3D coordinates of each LED, we need to take images of the tree with
 each individual light on. I am doing this from 4 separate directions and getting
 consensus between those 4 directions to get higher confidence in the LEDs being
-detected correctly. See instructions in `detector_server.py` and `detector_camera.py`.
+detected correctly.
 
 The basic concept is to have a computer with an onboard camera connect to a websocket
 server on the pi and tell it which light to turn on, then take a picture with each LED
 on - then rotate the tree a quarter turn and rinse and repeat until you have all 4
 sides. You will end up with 4 pictures for each LED you have, one for each direction.
 
-### Image processing and point detection
-
-To run the detector script on the generated images, simply run
+On the pi:
 
 ```bash
-python detector.py <path to csv output file>
+sudo python -m detection.server --count 300
 ```
 
-This should take a few minutes (depending somewhat on how many lights you have),
-and will create a CSV output file with the 3D coords of the lights on your tree.
+On the camera machine, one view at a time (a preview opens first; aim, then press q):
+
+```bash
+python -m detection.capture captures/2026 x
+python -m detection.check_view captures/2026/x
+```
+
+Frame the whole tree with some margin, including the bottom: if the base is cut off,
+the lowest LEDs can only be guessed. The capture waits for the pi to confirm each LED
+is on, throws away stale buffered camera frames, and retakes any frame where no new
+light appeared or the previous LED shows again. `check_view` then lists frames worth
+re-shooting; do that *before* rotating the tree:
+
+```bash
+python -m detection.capture captures/2026 x --only 20,40,64
+```
+
+Then rotate a quarter turn and do `y`, then `x_reverse`, then `y_reverse`. Capture never
+deletes images: it refuses to write into a view that already has frames, and re-shot
+frames are moved to `<view>/replaced/`.
+
+### Image processing and point detection
+
+```bash
+python -m detection.detect captures/2026 coords/2026_tree.csv --report reports/2026 --overlays
+```
+
+This takes a couple of minutes. For each view it finds the few brightest point-like
+spots in each frame (broad glow from LEDs behind the tree is mostly ignored), marks
+frames that repeat the previous LED, and then picks one spot per LED by following the
+string: neighbouring LEDs can only be so far apart, so a spot far from where the
+string says the LED must be is treated as a reflection and the LED is left "not seen"
+in that view. The four views are then combined: opposite views are aligned and
+averaged, disagreements are settled using the string and the LED's height, stretches
+where one view is off by one LED (camera lag) are relabelled, spots that don't move
+when the tree is rotated are ignored, and LEDs that couldn't be measured are placed
+between their neighbours on the string.
+
+The report folder has `summary.txt` (what to re-shoot, which LEDs to check on the
+tree), `leds.csv`, `plot.html` (3D view with estimated LEDs highlighted) and, with
+`--overlays`, the four camera views of each flagged LED.
+
+The old `detector.py` / `detector_camera.py` / `detector_server.py` still work as before
+(images in `images/`).
 
 ### Error correction
 
-At this point, you should have all you need to run 3D effects on your tree. However,
-A few points will likely be inaccurate due to being obscured by branches or due to being moved around
-during the detection process. To manually correct errors, this is the process I use:
+A few points may still be off. `summary.txt` lists the LEDs worth checking first. To
+correct points by hand:
 
 - Use the `simple_plane` effect in each axis to locate and mark lights that have incorrect coordinates. Viewing the points in the point cloud viewer by running any effect with the -t flag can also be a good way of finding these, since some points may lie very obviously outside of the tree in the point cloud viewer.
 - For each marked point, use the `binary` effect to take down the index of the light in binary and convert to decimal.
@@ -74,12 +113,14 @@ during the detection process. To manually correct errors, this is the process I 
 - Find that point in your coordinate CSV file
 - Manually correct the coordinates. I find `simple_plane` to be useful here to tell what needs to be fixed (i.e. `simple_plane` with AXIS=0 would show you if the x value needs adjusting, and you can look at the x values of the light's neighbors compared to its actual location on the tree and determine what adjustments need to be made).
 
-It's likely that after error correction, your coordinates will no longer be in the [-1, 1] range in the X/Y directions.
-This can cause some of the effect to not be properly centered which is not desirable. To fix this you can run
+After correcting, re-center the points so effects stay centered on the tree:
 
 ```bash
-python renormalize.py <input_csv> <output_csv>
+python -m detection.renormalize <input_csv> <output_csv>
 ```
+
+This uses one scale for all three axes, so the tree keeps its shape. (The older
+`renormalize.py` scales X and Y separately and scales Z by the wrong factor.)
 
 Once that's done, you should be good to go!
 
@@ -96,6 +137,9 @@ libraries:
     using python 3.9 and not any of the newer python versions.
 - `rpi_ws281x` and `adafruit-circuitpython-neopixel` (only needed if you're running live on the raspberry pi)
 - skikit-learn
+- scipy and pillow (detection)
+- `websocket-client` on the camera machine, `websockets` on the pi (capture)
+- plotly (optional, for the detection report plot)
 
 I may be missing some in this list, my approach is to just start running things and as soon as you get an
 ImportError, install the missing dependency ¯\\\_(ツ)\_/¯ It's a little hard to document these consistently
