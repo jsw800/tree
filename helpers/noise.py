@@ -3,11 +3,11 @@
 values every frame.
 
     NoiseTable     for noise time that stays within +-limit (the perlin effects bounce
-                   it between -100 and 100): every keyframe is computed once, saved to
-                   cache/noise/, and running is just a table lookup. Build the tables on
-                   a fast machine and deploy them with the code:
-
-                       python -m helpers.noise coords/2025_tree.csv
+                   it between -100 and 100): every keyframe is computed once and saved to
+                   cache/noise/, and running is just a table lookup. Nothing to run by
+                   hand: the first time, the table builds in the background while the
+                   effect is already playing. (Optionally, build tables on a faster
+                   machine and deploy them: python -m helpers.noise coords/2025_tree.csv)
 
     NoiseOverTime  for noise time that can be anything: keyframes computed as needed.
 """
@@ -15,6 +15,7 @@ import hashlib
 import math
 import os
 import sys
+import threading
 import time
 
 import numpy as np
@@ -89,53 +90,89 @@ class NoiseOverTime(object):
         return np.array([opensimplex.noise4(x, y, z, t) for x, y, z in self.points[start:end]])
 
 
-class NoiseTable(object):
-    """opensimplex.noise4(x, y, z, t) at fixed points, for any t within +-limit.
+_tables = {}
+_tables_lock = threading.Lock()
 
-    Every keyframe (every `step` of t) is computed up front and interpolated linearly in
+
+def NoiseTable(points, limit, step=KEY_STEP):
+    """opensimplex.noise4(x, y, z, t) at fixed points, for any t within +-limit, as a
+    function noise(t) -> one value in [-1, 1] per point.
+
+    Every keyframe (every `step` of t) is computed once and interpolated linearly in
     between, the same as NoiseOverTime but with no noise computed while running. The
     table is saved in cache/noise/, named after the points and settings, so it is built
-    once per coordinates file. About 1000 keyframes x 300 lights: a few seconds on a
-    laptop, minutes on a pi (it prints progress).
+    once per coordinates file. Effects asking for the same table share one.
     """
+    points = np.ascontiguousarray(points, dtype=np.float64)
+    half = math.ceil(limit / step) + 1
+    name = hashlib.sha1(points.tobytes() + repr((step, -half, 2 * half + 1)).encode()).hexdigest()[:16]
+    with _tables_lock:
+        if name not in _tables:
+            _tables[name] = _NoiseTable(points, step, half, os.path.join(CACHE_DIR, name + '.npy'))
+        return _tables[name]
 
-    def __init__(self, points, limit, step=KEY_STEP):
-        points = np.ascontiguousarray(points, dtype=np.float64)
+
+class _NoiseTable(object):
+    """Loaded from the cache file if there is one. If not, a background thread fills it
+    in, starting at t = 0 and working outward in the order the perlin effects' bounce
+    reaches (up to +limit, then down to -limit), and saves it when complete. A keyframe
+    needed before the thread has got to it is computed on the spot, so the effect plays
+    from the first frame either way. (About 1000 keyframes x 300 lights: seconds on a
+    laptop, minutes on a pi.)"""
+
+    def __init__(self, points, step, half, path):
+        self.points = [tuple(p) for p in points.tolist()]
         self.step = step
-        half = math.ceil(limit / step) + 1
         self.first = -half
+        self.path = path
         count = 2 * half + 1
-        name = hashlib.sha1(points.tobytes() + repr((step, self.first, count)).encode()).hexdigest()[:16]
-        path = os.path.join(CACHE_DIR, name + '.npy')
         if os.path.exists(path):
             self.table = np.load(path)
+            self.done = np.ones(count, dtype=bool)
         else:
-            self.table = self._build(points, count)
-            os.makedirs(CACHE_DIR, exist_ok=True)
-            tmp = path + '.tmp.npy'
-            np.save(tmp, self.table)
-            os.replace(tmp, path)
-
-    def _build(self, points, count):
-        print(f'building noise table ({count} keyframes x {len(points)} lights, saved for next time)...',
-              file=sys.stderr, flush=True)
-        start = time.time()
-        table = np.empty((count, len(points)), dtype=np.float32)
-        pts = [tuple(p) for p in points.tolist()]
-        for i in range(count):
-            t = (self.first + i) * self.step
-            table[i] = [opensimplex.noise4(x, y, z, t) for x, y, z in pts]
-            if i % max(1, count // 10) == 0 and i:
-                print(f'  {100 * i // count}% ({time.time() - start:.0f}s)', file=sys.stderr, flush=True)
-        print(f'  done in {time.time() - start:.0f}s', file=sys.stderr, flush=True)
-        return table
+            self.table = np.zeros((count, len(self.points)), dtype=np.float32)
+            self.done = np.zeros(count, dtype=bool)
+            threading.Thread(target=self._fill, daemon=True).start()
 
     def __call__(self, t):
         x = t / self.step - self.first
         i = min(max(int(math.floor(x)), 0), len(self.table) - 2)
         frac = min(max(x - i, 0.0), 1.0)
+        for row in (i, i + 1):
+            if not self.done[row]:
+                self._compute(row)
         a, b = self.table[i], self.table[i + 1]
         return a + (b - a) * frac
+
+    def _compute(self, row):
+        # the background thread and a frame may occasionally both compute the same row;
+        # they get the same values, so that's harmless
+        t = (self.first + row) * self.step
+        self.table[row] = [opensimplex.noise4(x, y, z, t) for x, y, z in self.points]
+        self.done[row] = True
+
+    def _fill(self):
+        zero = -self.first
+        order = list(range(zero, len(self.table))) + list(range(zero - 1, -1, -1))
+        print(f'building noise table in the background ({len(order)} keyframes x {len(self.points)} lights)',
+              file=sys.stderr, flush=True)
+        start = time.time()
+        for row in order:
+            if not self.done[row]:
+                self._compute(row)
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            tmp = self.path + '.tmp.npy'
+            np.save(tmp, self.table)
+            os.replace(tmp, self.path)
+            print(f'noise table built in {time.time() - start:.0f}s and saved for next time', file=sys.stderr, flush=True)
+        except OSError as e:
+            print(f'noise table built but not saved ({e}); it will be rebuilt next time', file=sys.stderr, flush=True)
+
+    def wait(self):
+        """Block until the table is complete (and saved)."""
+        while not self.done.all():
+            time.sleep(0.1)
 
 
 def bounce(x, limit):
@@ -151,13 +188,18 @@ def bounce(x, limit):
 
 
 if __name__ == '__main__':
-    # build the noise tables for every effect that uses one, for the given coordinates
+    # Optional: build (and save) the noise tables for the given coordinates now, e.g. on
+    # a laptop before deploying, rather than in the background on the first run.
     from helpers import load_coords, get_effect, available_effects
     if len(sys.argv) != 2:
         sys.exit('usage: python -m helpers.noise <coords.csv>')
     coords = load_coords(sys.argv[1])
     for name in ('perlin', 'perlin2', 'perlin_flicker'):
         if name in available_effects():
-            print(name, file=sys.stderr)
             get_effect(name)(coords)
+    for table in list(_tables.values()):
+        table.wait()
+    # let the background threads finish saving
+    while any(t.name != 'MainThread' for t in threading.enumerate() if t.is_alive() and t.daemon):
+        time.sleep(0.1)
     print(f'tables are in {CACHE_DIR}', file=sys.stderr)

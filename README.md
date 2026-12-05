@@ -20,8 +20,10 @@ If you're running this on a real strand of LEDs on a raspberry pi, make sure to 
 `sudo` (required by neopixel).
 
 The perlin effects play back noise from tables that are computed once per coordinates
-file and saved in `cache/noise/`. Building them takes seconds on a laptop but minutes on
-a pi, so build them on the laptop before deploying (`make deploy` copies `cache/`):
+file and saved in `cache/noise/`. There's nothing to do for this: the first run builds
+the table in the background while the effect plays (a few minutes on a pi, during which
+frames can be a little uneven), and later runs load it. If you'd rather the pi never
+builds one, build it on your laptop first and `make deploy` copies it over:
 
 ```bash
 python -m helpers.noise coords/2025_tree.csv
