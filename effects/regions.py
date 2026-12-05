@@ -14,7 +14,7 @@ from helpers.seeded import new_seed, rng_for
     waves per axis, with random frequencies and phases per run), computed from ctx.t.
 """
 
-NUM_SEEDS = 6
+NUM_SEEDS = 5
 
 # How fast the seeds wander: their sine waves have periods of roughly
 # 1 / (SPEED x 0.03..0.08) seconds, i.e. about 15-35 s at SPEED 1.
