@@ -38,7 +38,7 @@ from websocket import create_connection
 
 from . import imageproc
 
-DEFAULT_HOST = '192.168.86.29'
+DEFAULT_HOST = 'jesseraspberrypi.local'  # same host make deploy uses
 VIEWS = ('x', 'y', 'x_reverse', 'y_reverse')
 
 # frame checks

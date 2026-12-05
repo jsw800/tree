@@ -1,5 +1,7 @@
 deploy:
 	rsync -av --exclude=images \
+	    --exclude=captures \
+	    --exclude=reports \
 	    --exclude=.git \
 	    --exclude=images_annotated \
 	    --exclude=bak_images \
