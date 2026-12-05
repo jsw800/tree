@@ -8,11 +8,11 @@ EFFECTS = [
     ('wheel', 100),
     ('stripes', 180),
     ('flicker', 180),
-    ('ripples', 120),
-    ('snowfall', 120),
+    ('ripples', 100),
+    ('snowfall', 180),
     ('strand', 90),
     ('perlin', 180),
-    ('flicker2', 180),
+    ('flicker2', 60),
     ('wipe2', 90),
 ]
 
