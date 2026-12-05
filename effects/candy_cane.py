@@ -11,7 +11,10 @@ from BaseEffect import TimeEffect
     Time-based, pure.
 """
 
-STRIPE_COLORS = (rgb.RED, rgb.BRIGHT_WHITE)
+# a warm white: equal channels look cold and bluish on these LEDs. Same total as
+# colors.BRIGHT_WHITE, so it draws the same power. More blue = colder.
+WARM_WHITE = [0.92, 0.75, 0.57]
+STRIPE_COLORS = (rgb.RED, WARM_WHITE)
 # stripes of each colour going round the tree (must be a whole number, so the stripes
 # join up all the way round)
 STRIPES_AROUND = 2
