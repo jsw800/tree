@@ -1,6 +1,26 @@
+"""
+3D noise that changes over time, for the perlin effects, without computing 300 noise
+values every frame.
+
+    NoiseTable     for noise time that stays within +-limit (the perlin effects bounce
+                   it between -100 and 100): every keyframe is computed once, saved to
+                   cache/noise/, and running is just a table lookup. Build the tables on
+                   a fast machine and deploy them with the code:
+
+                       python -m helpers.noise coords/2025_tree.csv
+
+    NoiseOverTime  for noise time that can be anything: keyframes computed as needed.
+"""
+import hashlib
 import math
+import os
+import sys
+import time
+
 import numpy as np
 import opensimplex
+
+CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache', 'noise')
 
 # Time between noise keyframes. Between keyframes the noise is interpolated linearly; at
 # 0.2 the result is within ~1% of the colour wheel of the exact noise (worst case),
@@ -69,6 +89,55 @@ class NoiseOverTime(object):
         return np.array([opensimplex.noise4(x, y, z, t) for x, y, z in self.points[start:end]])
 
 
+class NoiseTable(object):
+    """opensimplex.noise4(x, y, z, t) at fixed points, for any t within +-limit.
+
+    Every keyframe (every `step` of t) is computed up front and interpolated linearly in
+    between, the same as NoiseOverTime but with no noise computed while running. The
+    table is saved in cache/noise/, named after the points and settings, so it is built
+    once per coordinates file. About 1000 keyframes x 300 lights: a few seconds on a
+    laptop, minutes on a pi (it prints progress).
+    """
+
+    def __init__(self, points, limit, step=KEY_STEP):
+        points = np.ascontiguousarray(points, dtype=np.float64)
+        self.step = step
+        half = math.ceil(limit / step) + 1
+        self.first = -half
+        count = 2 * half + 1
+        name = hashlib.sha1(points.tobytes() + repr((step, self.first, count)).encode()).hexdigest()[:16]
+        path = os.path.join(CACHE_DIR, name + '.npy')
+        if os.path.exists(path):
+            self.table = np.load(path)
+        else:
+            self.table = self._build(points, count)
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            tmp = path + '.tmp.npy'
+            np.save(tmp, self.table)
+            os.replace(tmp, path)
+
+    def _build(self, points, count):
+        print(f'building noise table ({count} keyframes x {len(points)} lights, saved for next time)...',
+              file=sys.stderr, flush=True)
+        start = time.time()
+        table = np.empty((count, len(points)), dtype=np.float32)
+        pts = [tuple(p) for p in points.tolist()]
+        for i in range(count):
+            t = (self.first + i) * self.step
+            table[i] = [opensimplex.noise4(x, y, z, t) for x, y, z in pts]
+            if i % max(1, count // 10) == 0 and i:
+                print(f'  {100 * i // count}% ({time.time() - start:.0f}s)', file=sys.stderr, flush=True)
+        print(f'  done in {time.time() - start:.0f}s', file=sys.stderr, flush=True)
+        return table
+
+    def __call__(self, t):
+        x = t / self.step - self.first
+        i = min(max(int(math.floor(x)), 0), len(self.table) - 2)
+        frac = min(max(x - i, 0.0), 1.0)
+        a, b = self.table[i], self.table[i + 1]
+        return a + (b - a) * frac
+
+
 def bounce(x, limit):
     """Triangle wave: rises from 0 to +limit, falls to -limit, rises back to 0, and repeats
     every 4 * limit. Keeps a steadily increasing value (like speed * t) in a bounded range
@@ -79,3 +148,16 @@ def bounce(x, limit):
     if phase <= 3 * limit:
         return 2 * limit - phase
     return phase - 4 * limit
+
+
+if __name__ == '__main__':
+    # build the noise tables for every effect that uses one, for the given coordinates
+    from helpers import load_coords, get_effect, available_effects
+    if len(sys.argv) != 2:
+        sys.exit('usage: python -m helpers.noise <coords.csv>')
+    coords = load_coords(sys.argv[1])
+    for name in ('perlin', 'perlin2', 'perlin_flicker'):
+        if name in available_effects():
+            print(name, file=sys.stderr)
+            get_effect(name)(coords)
+    print(f'tables are in {CACHE_DIR}', file=sys.stderr)

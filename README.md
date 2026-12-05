@@ -19,6 +19,14 @@ development without access to a full LED setup).
 If you're running this on a real strand of LEDs on a raspberry pi, make sure to use
 `sudo` (required by neopixel).
 
+The perlin effects play back noise from tables that are computed once per coordinates
+file and saved in `cache/noise/`. Building them takes seconds on a laptop but minutes on
+a pi, so build them on the laptop before deploying (`make deploy` copies `cache/`):
+
+```bash
+python -m helpers.noise coords/2025_tree.csv
+```
+
 ## Contributing effects
 
 If you want to contribute an effect, there's no need to get the whole LED + rpi + tree setup,

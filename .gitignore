@@ -9,3 +9,6 @@ pics
 videos
 reports
 captures
+
+# precomputed noise tables (rebuilt automatically, or with python -m helpers.noise)
+cache
