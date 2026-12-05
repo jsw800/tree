@@ -5,7 +5,7 @@ NUM_SNAKES = 1
 NEAREST_N = 30
 MAX_LENGTH = 20
 MAX_BRIGHTNESS = 0.7
-RANDOMNESS = 0.1
+RANDOMNESS = 0.1  # in units of half the tree's width
 
 class Effect(BaseEffect):
     def __init__(self, points):
@@ -54,7 +54,7 @@ class Effect(BaseEffect):
         nearest = self.nearest[snake[-1]]
         nearest = np.setdiff1d(nearest, snake)
         # find the point with the highest dot product with the direction vector (plus a little randomness)
-        dot_products = np.dot(self.points[nearest], direction) + np.random.normal(0, RANDOMNESS, len(nearest))
+        dot_products = np.dot(self.points[nearest], direction) + np.random.normal(0, RANDOMNESS * self.unit, len(nearest))
         # find the index of the point with the highest dot product
         next_point_index = nearest[np.argmax(dot_products)]
         # add the new point to the snake

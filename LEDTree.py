@@ -18,12 +18,14 @@ class LEDTree(object):
         self.neopixel.show()
 
     def render_frame(self, colors):
-        rgb = (colors * 255).astype(np.uint8)
+        # clip again here so anything calling render_frame directly can't wrap around
+        # (1.01 * 255 as a byte is 1, not 255)
+        rgb = np.round(np.clip(colors, 0, 1) * 255).astype(np.uint8)
         self._set_rgb_pixels(rgb)
 
     def _set_rgb_pixels(self, pixels):
-        for i, pixel in enumerate(pixels):
-            if i >= self.num_pixels:
-                break
-            self.neopixel[i] = pixel
+        # one slice assignment of plain int tuples instead of 300 separate assignments of
+        # numpy arrays: far fewer Python calls per frame on the pi
+        values = [tuple(p) for p in pixels[:self.num_pixels].tolist()]
+        self.neopixel[:len(values)] = values
         self.neopixel.show()

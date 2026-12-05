@@ -4,6 +4,7 @@ import random
 from BaseEffect import BaseEffect, ColorMode
 
 NUM_SPHERES = 1
+# how fast a ripple grows, in units of half the tree's width per frame
 MIN_VELOCITY = 0.03
 MAX_VELOCITY = 0.05
 
@@ -40,7 +41,7 @@ class Effect(BaseEffect):
                 random.uniform(self.ymin, self.ymax),
                 random.uniform(self.zmin, self.zmax),
                 0,
-                random.uniform(MIN_VELOCITY, MAX_VELOCITY),
+                random.uniform(MIN_VELOCITY, MAX_VELOCITY) * self.unit,
                 random.uniform(0, 1),
         ], dtype=np.float64)
 
@@ -49,7 +50,4 @@ class Effect(BaseEffect):
         if self.sphere[3] > self.max_r or self.sphere[4] == 0:
             self.sphere = self._gen_random_sphere()
         dists = np.linalg.norm(self.points - self.sphere[:3], axis=1)
-        to_show = dists < self.sphere[3]
-        for j, show in enumerate(to_show):
-            if show:
-                self.colors[j, 0] = self.sphere[5]
+        self.colors[dists < self.sphere[3], 0] = self.sphere[5]
