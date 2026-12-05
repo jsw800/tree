@@ -21,6 +21,10 @@ TURNS_TOP_TO_BOTTOM = 1.25
 STRIPES_PER_SECOND = 0.4
 # 0 = smooth gradient between colours, larger = crisper edges
 SHARPNESS = 2.5
+# scales both colours down. White lights all three channels, so at full brightness the
+# strand draws about twice what other effects do, and the far end of it browns out
+# (whites turn yellow). 0.5 keeps it to about the same power as the other effects.
+BRIGHTNESS = 0.5
 
 
 class Effect(TimeEffect):
@@ -31,7 +35,7 @@ class Effect(TimeEffect):
         # 2 x STRIPES_AROUND stripes, and so does climbing TURNS_TOP_TO_BOTTOM turns' worth
         turns = self.angle / (2 * np.pi) + TURNS_TOP_TO_BOTTOM * self.rel_height
         self.across = turns * 2 * STRIPES_AROUND
-        self.first, self.second = (np.asarray(c, dtype=np.float64) for c in STRIPE_COLORS)
+        self.first, self.second = (BRIGHTNESS * np.asarray(c, dtype=np.float64) for c in STRIPE_COLORS)
 
     def update(self, ctx):
         s = self.across - STRIPES_PER_SECOND * ctx.t
