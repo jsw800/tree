@@ -11,13 +11,15 @@ from BaseEffect import TimeEffect, ColorMode
 """
 
 # Sizes are in units of half the tree's width (self.unit) and speeds in units per
-# second, so the effect looks the same on any coordinates file. (The frame-based version
-# used the same numbers per frame at 60 fps: 0.002 sideways, 0.03-0.08 down.)
-VELOCITY_MIN = -0.12
-VELOCITY_MAX = 0.12
+# second, so the effect looks the same on any coordinates file and at any frame rate.
+# (The frame-based version moved 0.002 sideways and 0.03-0.08 down per frame. The pi
+# only managed roughly 15 frames a second of it, so this is about the speed it really
+# fell at; the 60 fps equivalent was 4x faster.)
+VELOCITY_MIN = -0.03
+VELOCITY_MAX = 0.03
 
-VELOCITY_Z_MIN = -1.8
-VELOCITY_Z_MAX = -4.8
+VELOCITY_Z_MIN = -0.45
+VELOCITY_Z_MAX = -1.2
 
 RADIUS_MIN = 0.35
 RADIUS_MAX = 0.5
